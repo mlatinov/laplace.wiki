@@ -83,8 +83,6 @@ With those packages, you learn a separate interface for each one, each with its 
 - [[Language Guide]]: the `library {}` block, namespaced calls, and doc comments
 - [[Packages and Dependencies]]: `laplace.toml`, `laplace.lock`, and git sources
 - [[Writing a Library]]: publish your own functions as a Laplace package
-- [[Design Philosophy]]: why Laplace works the way it does
-
 ---
 
 *Laplace is an independent project and is not affiliated with the Stan Development Team.*
