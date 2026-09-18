@@ -8,56 +8,43 @@ Laplace is a source-to-source compiler for the [[Stan](https://mc-stan.org/)](ht
 
 ```stan
 library {
-    import gaussian_process
+  import gaussian_process
 }
 
 data {
   int<lower=1> N;
-  array[N] real x;                     // inputs
-  vector[N] y;                         // observations (centred, so the GP mean is 0)
-  int<lower=1> N_new;
-  array[N_new] real x_new;             // prediction points
+  array[N] real x;
+  vector[N] y;
 }
 
 parameters {
-  real<lower=0> alpha;                 // marginal standard deviation of f
-  real<lower=0> rho;                   // length-scale
-  real<lower=0> sigma;                 // observation noise
+  real<lower=0> alpha;
+  real<lower=0> rho;
+  real<lower=0> sigma;
 }
 
 model {
-  matrix[N, N] K = gaussian_process::matern52_cov(x, alpha, rho);
+  matrix[N, N] K = gaussian_process::matern32_cov(x, alpha, rho) + diag_matrix(rep_vector(square(sigma), N));
 
   alpha ~ std_normal();
   rho   ~ inv_gamma(5, 5);
   sigma ~ std_normal();
-
-  target += gaussian_process::marginal_normal_lpdf(y | rep_vector(0, N), K, sigma);
-}
-
-generated quantities {
-  vector[N_new] f_new = gaussian_process::predict_marginal_rng(
-    y,
-    gaussian_process::matern52_cov(x, alpha, rho),                 // K
-    gaussian_process::matern52_cross_cov(x, x_new, alpha, rho),    // K_cross
-    gaussian_process::matern52_cov(x_new, alpha, rho),             // K_star
-    sigma, 1e-9
-  );
-  array[N_new] real y_new = normal_rng(f_new, sigma);
+  y ~ multi_normal(rep_vector(0, N), K);
 }
 ```
 
 ```sh
-laplace install   # fetch the exact library versions pinned in laplace.lock
-laplace build     # write model.stan
+laplace add gaussian_process \
+  --git https://github.com/mlatinov/laplace-gaussian_processes- --tag 0.1.0 --subdir laplace
+laplace build model.laplace    # writes build/model.stan
 ```
 
-The generated `model.stan` contains the full source of `gp__marginal_normal` and `gp__matern32_cross` at the top of its `functions` block. Nothing is linked or loaded at runtime, and nothing is hidden.
+The generated `build/model.stan` contains the full source of the Matérn 3/2 kernel, renamed `gaussian_process__matern32_cov`, at the top of its `functions` block. The call site is rewritten to match, and every other line of the model is left exactly as you wrote it. Nothing is linked or loaded at runtime, and nothing is hidden.
 
 ## Our promises
 
 - **Stan is always the backend.** Laplace has no sampler and no runtime of its own. The NUTS sampler you already trust does all the inference.
-- **Nothing is hidden.** Every function that comes from a library is written out in full in the generated `.stan` file. You can always read exactly what your model does.
+- **Nothing is hidden.** Every function that comes from a library is written out in full, as readable Stan, in the source Laplace generates: inlined into your `.stan` file by default, or placed in a companion `.stanfunctions` file if you ask for that shape. You can always read exactly what your model does.
 - **The output is portable.** The generated `.stan` file runs without Laplace installed. You can commit it, send it to a colleague, or attach it to a paper, and it is still just Stan.
 - **Dependencies are reproducible.** `laplace.toml` holds the version ranges you edit by hand. `laplace.lock` holds exact pins and checksums, and `laplace install` reads only the lockfile. A cloned project on a new machine resolves to exactly the same code.
 - **Complexity is opt-in.** Any feature that changes the structure of the output is behind a flag. The defaults always preserve the guarantees above.
