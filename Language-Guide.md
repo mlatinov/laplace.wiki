@@ -32,7 +32,7 @@ library {
 
 - One import per line, or several separated by semicolons.
 - `//` comments are allowed inside the block.
-- `import pkg` uses whatever version is pinned in `laplace.lock`. `import pkg@0.1.0` pins the version at the call site as well.
+- `import pkg` uses whatever version is pinned in `laplace.lock`. A `@0.1.0` suffix is accepted, but it currently documents the expected version rather than enforcing it: the lockfile decides what gets compiled in. See [[Packages and Dependencies]].
 - Package names may contain ASCII letters, digits, `_` and `-`. The name is the one in the package's own manifest, which is not necessarily its repository name.
 - By convention the block goes at the top of the file, before `functions { }` or `data { }`.
 
